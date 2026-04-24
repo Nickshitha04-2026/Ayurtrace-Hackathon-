@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manufacturer Login</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <style>
+    body {
+      background: #f3f4f6;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: Arial, sans-serif;
+    }
+    .card {
+      width: 400px;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .toggle-btn {
+      cursor: pointer;
+      color: #007bff;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h3 class="text-center mb-3" id="formTitle">Manufacturer Login</h3>
+
+    <form id="loginForm">
+      <div class="mb-3">
+        <label>Email:</label>
+        <input type="email" id="loginEmail" class="form-control" required>
+      </div>
+      <div class="mb-3">
+        <label>Password:</label>
+        <input type="password" id="loginPassword" class="form-control" required>
+      </div>
+      <button type="submit" class="btn btn-primary w-100">Login</button>
+      <p class="text-center mt-3">Don’t have an account? 
+        <span class="toggle-btn" onclick="toggleForm('signup')">Signup</span>
+      </p>
+    </form>
+
+    <form id="signupForm" style="display:none;">
+      <div class="mb-3">
+        <label>Email:</label>
+        <input type="email" id="signupEmail" class="form-control" required>
+      </div>
+      <div class="mb-3">
+        <label>Password:</label>
+        <input type="password" id="signupPassword" class="form-control" required>
+      </div>
+      <button type="submit" class="btn btn-success w-100">Signup</button>
+      <p class="text-center mt-3">Already have an account? 
+        <span class="toggle-btn" onclick="toggleForm('login')">Login</span>
+      </p>
+    </form>
+  </div>
+
+  <script>
+    function toggleForm(type) {
+      const loginForm = document.getElementById("loginForm");
+      const signupForm = document.getElementById("signupForm");
+      const formTitle = document.getElementById("formTitle");
+
+      if (type === "signup") {
+        loginForm.style.display = "none";
+        signupForm.style.display = "block";
+        formTitle.textContent = "Manufacturer Signup";
+      } else {
+        loginForm.style.display = "block";
+        signupForm.style.display = "none";
+        formTitle.textContent = "Manufacturer Login";
+      }
+    }
+
+    // ✅ Login
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = loginEmail.value;
+      const password = loginPassword.value;
+
+      const res = await fetch("/authmanu/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        localStorage.setItem("token", data.token);
+        localStorage.setItem("manufacturer_email", email);
+        window.location.href = "http://localhost:4000/manufacture-dashboard.html";
+      } else {
+        alert(data.message || "Login failed");
+      }
+    });
+
+    // ✅ Signup
+    document.getElementById("signupForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = signupEmail.value;
+      const password = signupPassword.value;
+
+      const res = await fetch("/authmanu/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        alert("Signup successful! Please login.");
+        toggleForm("login");
+      } else {
+        alert(data.message || "Signup failed");
+      }
+    });
+  </script>
+
+</body>
+</html>

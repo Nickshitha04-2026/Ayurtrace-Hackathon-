@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manufacturer Dashboard</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <style>
+    body { background: #f5f6fa; padding: 20px; }
+    .card { border-radius: 12px; box-shadow: 0 3px 10px rgba(0,0,0,0.1); }
+    .qr-box img { width: 180px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h2>👷 Manufacturer Dashboard</h2>
+      <button class="btn btn-danger" onclick="logout()">Logout</button>
+    </div>
+
+    <div class="card p-4 mb-4">
+      <h5>👤 Profile</h5>
+      <p>Email: <span id="emailDisplay"></span></p>
+    </div>
+
+    <div class="card p-4 mb-4">
+      <h5>🧾 Add New Batch</h5>
+      <form id="batchForm">
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            <label>Batch ID</label>
+            <input type="text" id="batch_id" class="form-control" required>
+          </div>
+          <div class="col-md-6 mb-3">
+            <label>Product Name</label>
+            <input type="text" id="product_name" class="form-control" required>
+          </div>
+          <div class="col-md-6 mb-3">
+            <label>Manufacture Date</label>
+            <input type="date" id="manufacture_date" class="form-control" required>
+          </div>
+          <div class="col-md-6 mb-3">
+            <label>Expiry Date</label>
+            <input type="date" id="expiry_date" class="form-control" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Save Batch</button>
+      </form>
+    </div>
+
+    <div class="card p-4 mb-4">
+      <h5>📦 Generate QR Code</h5>
+      <button class="btn btn-success mb-3" id="generateQRBtn">Generate QR</button>
+      <div class="qr-box text-center">
+        <img id="qrImage" src="" alt="">
+      </div>
+    </div>
+
+     <!-- ✅ Pending Requests Section -->
+    <div class="card p-4 mb-4">
+      <h5>🧪 Pending Lab Requests</h5>
+      <div id="pendingRequestsContainer">
+        <p>Loading requests...</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem("token");
+    const email = localStorage.getItem("manufacturer_email");
+    if (!token) window.location.href = "/manufacture.html";
+
+    document.getElementById("emailDisplay").textContent = email;
+
+    // ✅ Fetch Pending Requests
+    async function loadPendingRequests() {
+      const container = document.getElementById("pendingRequestsContainer");
+
+      try {
+        const res = await fetch("/authmanu/pendingRequests", {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        const data = await res.json();
+
+        if (!res.ok || data.length === 0) {
+          container.innerHTML = "<p class='text-muted'>No pending requests.</p>";
+          return;
+        }
+
+        // Build table
+        let tableHTML = `
+          <table class="table table-bordered table-striped mt-3">
+            <thead class="table-light">
+              <tr>
+                <th>Request ID</th>
+                <th>Batch ID</th>
+                <th>Product Name</th>
+                <th>Test Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+        `;
+
+        data.forEach(req => {
+          tableHTML += `
+            <tr>
+              <td>${req.request_id}</td>
+              <td>${req.batch_id}</td>
+              <td>${req.product_name}</td>
+              <td><span class="badge bg-warning text-dark">Pending</span></td>
+              <td>
+                <button class="btn btn-success btn-sm me-2" onclick="updateRequestStatus('${req.request_id}', 'accepted')">Accept</button>
+                <button class="btn btn-danger btn-sm" onclick="updateRequestStatus('${req.request_id}', 'rejected')">Reject</button>
+              </td>
+            </tr>
+          `;
+        });
+
+        tableHTML += "</tbody></table>";
+        container.innerHTML = tableHTML;
+
+      } catch (err) {
+        container.innerHTML = "<p class='text-danger'>Failed to load requests.</p>";
+        console.error(err);
+      }
+    }
+
+    // ✅ Update Request Status (Accept/Reject)
+    async function updateRequestStatus(requestId, status) {
+      if (!confirm(`Are you sure you want to ${status} this request?`)) return;
+
+      const res = await fetch("/authmanu/updateRequestStatus", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ request_id: requestId, status }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        alert(`Request ${status} successfully!`);
+        loadPendingRequests(); // refresh table
+      } else {
+        alert(data.message || "Failed to update request");
+      }
+    }
+
+    // Load requests on page load
+    loadPendingRequests();
+  
+
+
+    // ✅ Logout
+    function logout() {
+      localStorage.clear();
+      window.location.href = "/manufacturer.html";
+    }
+
+    // ✅ Add batch
+    document.getElementById("batchForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const body = {
+        batch_id: batch_id.value,
+        product_name: product_name.value,
+        manufacture_date: manufacture_date.value,
+        expiry_date: expiry_date.value,
+      };
+
+      const res = await fetch("/authmanu/addBatch", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+
+      const data = await res.json();
+      if (res.ok) alert("Batch added successfully!");
+      else alert(data.message || "Failed to add batch");
+    });
+
+    // ✅ Generate QR
+    document.getElementById("generateQRBtn").addEventListener("click", async () => {
+      const res = await fetch("/authmanu/generateQR", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          batch_id: batch_id.value,
+          product_name: product_name.value,
+          manufacture_date: manufacture_date.value,
+          expiry_date: expiry_date.value,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById("qrImage").src = data.qrImage;
+      } else {
+        alert(data.message || "QR generation failed");
+      }
+    });
+     
+   
+
+ 
+ </script>
+</body>
+</html>
